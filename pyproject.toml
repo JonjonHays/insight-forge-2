@@ -1,0 +1,30 @@
+# pyproject.toml
+#
+# We use a `src/` layout (https://hynek.me/articles/testing-packaging/) so
+# that `import insight_forge` always resolves to the installed package rather
+# than the working directory. This makes test runs honest about packaging.
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "insight_forge"
+version = "0.1.0"
+description = "Capstone BI assistant: dual-retrieval RAG over sales data + BI PDFs."
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Jon Hays" }]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+# Treat src/ as the import root and tests/ as the test root.
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+  "slow: marks slow tests (deselect with -m 'not slow')",
+  "integration: tests that require network or real OPENAI_API_KEY",
+]
