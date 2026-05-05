@@ -1,51 +1,25 @@
-"""insight_forge.retrieval.sales_retriever - pandas-backed BaseRetriever.
+"""Pandas-backed ``BaseRetriever`` for quantitative sales questions.
 
-Purpose
--------
-A custom :class:`langchain_core.retrievers.BaseRetriever` that classifies a
-natural-language question, calls the appropriate function in
-``sales_metrics``, and returns the result as a list of ``Document`` objects.
+Classifies a natural-language question with a small rule-based router,
+then dispatches to the matching pure function in
+:mod:`insight_forge.retrieval.sales_metrics`. Each handler wraps its
+result in a ``Document`` whose ``page_content`` is a compact natural-
+language summary and whose ``metadata["payload"]`` carries the raw
+numbers for downstream code (e.g. visualizations).
 
-Why a custom retriever instead of a SQL agent or pandas DataFrame agent?
-------------------------------------------------------------------------
-Frameworks like ``create_pandas_dataframe_agent`` work, but they:
+Why a custom retriever rather than a pandas dataframe agent
+-----------------------------------------------------------
+- Deterministic and debuggable; the same question always picks the same
+  handler.
+- Cheap; no LLM call to figure out the aggregation.
+- Safe; we never ``exec()`` LLM-generated code against the dataframe.
 
-- Run arbitrary LLM-generated Python on your DataFrame (security smell).
-- Are non-deterministic - the same question can yield different code on
-  different runs.
-- Cost an LLM call *per query just to figure out the aggregation*.
-
-A custom retriever moves that decision into normal Python code: cheap,
-deterministic, debuggable, unit-testable. The trade-off is that we have to
-maintain a small classifier ourselves. For a tutorial-scale project that
-trade is well worth it; for a real product you'd add LLM-powered query
-understanding once the rule set gets too tangled.
-
-The capstone problem statement explicitly calls for *"a custom retriever to
-extract relevant statistics"* - that's exactly what this module is.
-
-How classification works
-------------------------
-We use a tiny rule-based classifier in :func:`_classify_query`. It scans the
-query for keyword groups:
-
-- "trend / over time / monthly / weekly" -> ``sales_over_time``
-- "product / per product / which product" -> ``sales_by_product``
-- "region / by region / where" -> ``sales_by_region``
-- "demograph / age / gender / segment" -> ``sales_by_demographics``
-- "median / std / variance / spread" -> ``basic_stats``
-
-If nothing matches, we fall back to ``headline_kpis``. You can replace the
-rules with an LLM classifier later without touching the rest of the system.
-
-Further reading
----------------
-- LangChain how-to: write a custom retriever:
+References
+----------
+- LangChain custom retrievers:
   https://python.langchain.com/docs/how_to/custom_retriever/
 - BaseRetriever API:
   https://python.langchain.com/api_reference/core/retrievers/langchain_core.retrievers.BaseRetriever.html
-- Why retrieval beats "let the LLM do math":
-  https://www.anthropic.com/research/measuring-faithfulness-in-chain-of-thought-reasoning
 """
 from __future__ import annotations
 
@@ -68,20 +42,27 @@ logger = logging.getLogger(__name__)
 # Query classification
 # ---------------------------------------------------------------------------
 KEYWORDS: dict[str, tuple[str, ...]] = {
-    "time":         ("trend", "over time", "monthly", "weekly", "yearly", "quarter", "season"),
-    "product":      ("product", "widget", "per product", "by product", "which product"),
-    "region":       ("region", "by region", "north", "south", "east", "west", "where"),
+    "time": (
+        "trend", "over time", "monthly", "weekly", "yearly", "quarter", "season",
+    ),
+    "product": (
+        "product", "widget", "per product", "by product", "which product",
+    ),
+    "region": (
+        "region", "by region", "north", "south", "east", "west", "where",
+    ),
     "demographics": ("demograph", "age", "gender", "segment", "customer type"),
-    "stats":        ("median", "std", "standard deviation", "variance", "spread", "distribution"),
+    "stats": (
+        "median", "std", "standard deviation", "variance", "spread", "distribution",
+    ),
 }
 
 
 def _classify_query(query: str) -> str:
-    """Return the slug of the metric to call.
+    """Return the slug of the metric the query is asking about.
 
     Order matters: more specific intents are checked before more general
-    ones. ``"stats"`` wins over ``"product"`` in a query like *"std dev of
-    product sales"* because we look at ``"stats"`` first.
+    ones, so e.g. "std dev of product sales" resolves to ``"stats"``.
     """
     q = query.lower()
     for slug in ("stats", "demographics", "time", "product", "region"):
@@ -94,27 +75,12 @@ def _classify_query(query: str) -> str:
 # Retriever
 # ---------------------------------------------------------------------------
 class SalesRetriever(BaseRetriever):
-    """Routes a NL query to a pandas aggregation and returns docs.
-
-    Parameters
-    ----------
-    df
-        Validated sales dataframe (see ``data/sales_loader.py``).
-
-    Notes
-    -----
-    LangChain's ``BaseRetriever`` is a Pydantic model, so subclasses must
-    declare their fields as class-level annotations. ``df`` is stored on
-    the instance via Pydantic's normal mechanism. ``arbitrary_types_allowed``
-    is needed because a DataFrame isn't a Pydantic-native type.
-    """
+    """Routes a natural-language query to a pandas aggregation."""
 
     df: pd.DataFrame
 
     model_config = {"arbitrary_types_allowed": True}
 
-    # The signature LangChain expects. The ``run_manager`` lets you emit
-    # callbacks (e.g. for LangSmith tracing) - we ignore it here for clarity.
     def _get_relevant_documents(
         self,
         query: str,
@@ -124,56 +90,113 @@ class SalesRetriever(BaseRetriever):
         slug = _classify_query(query)
         logger.debug("SalesRetriever classified query as %r", slug)
 
-        # TODO(you): dispatch to the right helper below.
-        # Hint: build a small mapping from slug -> handler function and
-        # call the matching one. Each handler returns a list[Document].
-        # See _doc_for_* helpers below for the recipe.
-        #
-        #   handlers = {
-        #       "time":         self._doc_for_time,
-        #       "product":      self._doc_for_product,
-        #       "region":       self._doc_for_region,
-        #       "demographics": self._doc_for_demographics,
-        #       "stats":        self._doc_for_stats,
-        #       "headline":     self._doc_for_headline,
-        #   }
-        #   return handlers[slug](query)
-        raise NotImplementedError(
-            "Implement SalesRetriever._get_relevant_documents per the docstring above."
-        )
+        handlers = {
+            "time": self._doc_for_time,
+            "product": self._doc_for_product,
+            "region": self._doc_for_region,
+            "demographics": self._doc_for_demographics,
+            "stats": self._doc_for_stats,
+            "headline": self._doc_for_headline,
+        }
+        return handlers[slug](query)
 
     # ------------------------------------------------------------------
-    # Per-intent handlers - each returns a small list[Document]
+    # Per-intent handlers
     # ------------------------------------------------------------------
-    # Each handler is a tiny adapter: call the metric function, summarize
-    # the result as text, and wrap it with `make_stat_document`. They are
-    # left as TODOs so you write them yourself once `sales_metrics` works.
-    # ------------------------------------------------------------------
-
     def _doc_for_time(self, query: str) -> List[Document]:
-        # TODO(you): call M.sales_over_time(self.df, freq="M"); summarize
-        # the top 3 and bottom 3 months; return [make_stat_document(...)]
-        raise NotImplementedError
+        series = M.sales_over_time(self.df, freq="ME").iloc[:, 0]
+        if series.empty:
+            text = "No sales data found across any month."
+        else:
+            top = series.nlargest(3)
+            bot = series.nsmallest(3)
+            top_str = ", ".join(
+                f"{ts.strftime('%Y-%m')}=${v:,.0f}" for ts, v in top.items()
+            )
+            bot_str = ", ".join(
+                f"{ts.strftime('%Y-%m')}=${v:,.0f}" for ts, v in bot.items()
+            )
+            text = (
+                f"Monthly sales totals span {len(series)} months. "
+                f"Best months: {top_str}. Weakest months: {bot_str}."
+            )
+        payload = {
+            ts.isoformat(): float(v) for ts, v in series.items()
+        }
+        return [make_stat_document(text, metric="sales_over_time", payload=payload)]
 
     def _doc_for_product(self, query: str) -> List[Document]:
-        # TODO(you): call M.sales_by_product; mention the top product and
-        # its share of total sales.
-        raise NotImplementedError
+        agg = M.sales_by_product(self.df)
+        if agg.empty:
+            text = "No product-level sales data found."
+        else:
+            total = float(agg["total_sales"].sum())
+            top_prod = agg.index[0]
+            top_total = float(agg["total_sales"].iloc[0])
+            share = top_total / total if total else 0
+            ranked = ", ".join(
+                f"{p}=${agg.loc[p, 'total_sales']:,.0f}" for p in agg.index
+            )
+            text = (
+                f"Top product is {top_prod} at ${top_total:,.0f} "
+                f"({share:.0%} of ${total:,.0f} total). Full ranking: {ranked}."
+            )
+        payload = agg.reset_index().to_dict("records")
+        return [make_stat_document(text, metric="sales_by_product", payload=payload)]
 
     def _doc_for_region(self, query: str) -> List[Document]:
-        # TODO(you): call M.sales_by_region; mention the leading region.
-        raise NotImplementedError
+        agg = M.sales_by_region(self.df)
+        if agg.empty:
+            text = "No regional sales data found."
+        else:
+            total = float(agg["total_sales"].sum())
+            top_reg = agg.index[0]
+            top_total = float(agg["total_sales"].iloc[0])
+            share = top_total / total if total else 0
+            ranked = ", ".join(
+                f"{r}=${agg.loc[r, 'total_sales']:,.0f}" for r in agg.index
+            )
+            text = (
+                f"Leading region is {top_reg} at ${top_total:,.0f} "
+                f"({share:.0%} of ${total:,.0f} total). Full ranking: {ranked}."
+            )
+        payload = agg.reset_index().to_dict("records")
+        return [make_stat_document(text, metric="sales_by_region", payload=payload)]
 
     def _doc_for_demographics(self, query: str) -> List[Document]:
-        # TODO(you): call M.sales_by_demographics; mention the top
-        # (age_bucket, gender) cell.
-        raise NotImplementedError
+        long = M.sales_by_demographics(self.df)
+        if long.empty:
+            text = "No demographic sales data found."
+        else:
+            top = long.sort_values("Sales", ascending=False).iloc[0]
+            top_total = float(long["Sales"].sum())
+            text = (
+                f"Top demographic cell is age={top['age_bucket']}, "
+                f"gender={top['Customer_Gender']} at ${top['Sales']:,.0f} "
+                f"of ${top_total:,.0f} total. "
+                f"Cells reported: {len(long)}."
+            )
+        payload = long.to_dict("records")
+        return [make_stat_document(text, metric="sales_by_demographics", payload=payload)]
 
     def _doc_for_stats(self, query: str) -> List[Document]:
-        # TODO(you): call M.basic_stats; format median and std into a
-        # one-sentence summary.
-        raise NotImplementedError
+        stats = M.basic_stats(self.df)
+        text = (
+            f"Sales statistics across {stats['count']:,} orders: "
+            f"mean=${stats['mean']:,.2f}, median=${stats['median']:,.2f}, "
+            f"std=${stats['std']:,.2f}, "
+            f"range=[${stats['min']:,.2f}, ${stats['max']:,.2f}]."
+        )
+        return [make_stat_document(text, metric="basic_stats", payload=stats)]
 
     def _doc_for_headline(self, query: str) -> List[Document]:
-        # TODO(you): call M.headline_kpis; format as a few lines of text.
-        raise NotImplementedError
+        kpis = M.headline_kpis(self.df)
+        text = (
+            f"Headline KPIs: total sales=${kpis['total_sales']:,}, "
+            f"orders={kpis['n_orders']:,}, "
+            f"avg order=${kpis['avg_order_value']:,.2f}, "
+            f"top product={kpis['top_product']}, "
+            f"top region={kpis['top_region']}, "
+            f"avg satisfaction={kpis['avg_satisfaction']:.2f}."
+        )
+        return [make_stat_document(text, metric="headline_kpis", payload=kpis)]

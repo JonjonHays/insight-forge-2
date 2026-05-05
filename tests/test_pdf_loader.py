@@ -1,14 +1,13 @@
 """Tests for ``insight_forge.data.pdf_loader``.
 
-Most of the logic in pdf_loader is glue around third-party loaders. We
-focus on:
+Most of the logic is glue around third-party loaders, so the unit tests
+cover:
 
-- ``discover_pdfs`` - pure filesystem behaviour, easy to test without LLMs.
+- ``discover_pdfs`` - pure filesystem behaviour.
 - ``ChunkingConfig`` defaults - guard against accidental edits.
 
-The full loader + chunker pipeline is tested as an integration test that's
-skipped unless the real PDF folder exists, because we don't want CI to need
-to vendor the course PDFs.
+The full loader + chunker pipeline is exercised as an integration test
+that's skipped unless the real PDF folder is present.
 """
 from __future__ import annotations
 
@@ -54,7 +53,7 @@ def test_discover_pdfs_lists_only_pdfs(tmp_path: Path):
 
 @pytest.mark.integration
 def test_real_pdf_folder_has_expected_files():
-    """Sanity check: the four course PDFs are where we expect them.
+    """Sanity check: the four BI PDFs are where we expect them.
 
     Marked ``integration`` so it's skipped on machines without the data.
     Run with ``pytest -m integration``.

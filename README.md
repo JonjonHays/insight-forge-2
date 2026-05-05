@@ -1,20 +1,20 @@
 # InsightForge
 
-> An AI-powered Business Intelligence assistant that grounds answers in both
-> structured sales data and unstructured BI literature, with conversational
-> memory and Streamlit UI.
+> An AI-powered Business Intelligence assistant that grounds answers in
+> both structured sales data and unstructured BI literature, with
+> conversational memory and a Streamlit UI.
 
-InsightForge is the capstone project for the Advanced Generative AI course. It
-demonstrates a **dual-retrieval RAG architecture**:
+InsightForge implements a **dual-retrieval RAG architecture**:
 
-- a custom pandas-backed retriever that answers quantitative questions about
-  `sales_data.csv` deterministically, and
-- a Chroma vector store retriever over a small library of BI/time-series PDFs
-  for qualitative interpretation and recommendations.
+- a custom pandas-backed retriever that answers quantitative questions
+  about `sales_data.csv` deterministically, and
+- a Chroma vector-store retriever over a small library of BI/time-series
+  PDFs for qualitative interpretation and recommendations.
 
-Both retrieval paths feed the same LLM through prompt chains with conversation
-memory. Model quality is tracked with `QAEvalChain` against a curated Q/A set,
-and the whole thing is exposed through a Streamlit chat + dashboard UI.
+Both retrieval paths feed the same LLM through prompt chains with
+conversation memory. Model quality is tracked with `QAEvalChain` against
+a curated Q/A set, and the whole pipeline is exposed through a Streamlit
+chat + dashboard UI.
 
 ---
 
@@ -25,7 +25,7 @@ and the whole thing is exposed through a Streamlit chat + dashboard UI.
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-pip install -e .   # installs the insight_forge package in editable mode
+pip install -e .
 
 # 2. Configure secrets
 cp .env.example .env
@@ -50,22 +50,13 @@ The `Makefile` wraps the same commands: `make setup`, `make ingest`,
 
 ---
 
-## How to learn from this repo
+## Project organization
 
-Open [`WALKTHROUGH.md`](WALKTHROUGH.md). It is the table of contents for the
-chaptered tutorial in [`docs/`](docs/). Each chapter explains *why* a layer
-exists, walks you to the relevant module, and points to the `# TODO(you):`
-markers you implement.
-
-Every Python module starts with a docstring covering:
-
-- **Purpose** - what this module does
-- **Why this design** - alternatives considered and trade-offs
-- **Further reading** - canonical doc links
-
-The bodies of business logic functions are intentionally left as TODOs so the
-work of building the system stays with you. The scaffolding around them
-(types, signatures, tests, wiring) is provided.
+[`WALKTHROUGH.md`](WALKTHROUGH.md) is the chaptered tour of the
+codebase. It links to the documentation in [`docs/`](docs/), one chapter
+per architectural layer, including a **requirements traceability**
+chapter that maps every requirement in the problem statement to the
+file that implements it.
 
 ---
 
@@ -74,7 +65,7 @@ work of building the system stays with you. The scaffolding around them
 ```
 insight-forge-2/
 ├── README.md                  # you are here
-├── WALKTHROUGH.md             # chaptered tutorial index
+├── WALKTHROUGH.md             # chaptered code tour
 ├── docs/                      # one chapter per architectural layer
 ├── notebooks/                 # exploratory Jupyter notebooks
 ├── src/insight_forge/         # the library (production-style package)
@@ -89,10 +80,6 @@ insight-forge-2/
 └── tests/                     # pytest suite
 ```
 
----
-
-## Course capstone mapping
-
-For a precise mapping between every requirement in the course problem
-statement and the file(s) that implement it, see
+For a precise mapping between every requirement in the problem statement
+and the file(s) that implement it, see
 [`docs/99_requirements_traceability.md`](docs/99_requirements_traceability.md).

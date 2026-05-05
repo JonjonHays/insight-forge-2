@@ -1,8 +1,8 @@
 # 99 - Requirements traceability
 
-This chapter maps every requirement in the capstone problem statement to the file(s) that implement it and the design choice we made there.
+This chapter maps every requirement in the problem statement to the file(s) that implement it and the design choice made there.
 
-The course problem statement is split into two parts and seven numbered steps; we follow that numbering exactly.
+The problem statement is split into two parts and seven numbered steps; this chapter follows that numbering exactly.
 
 ---
 
@@ -28,7 +28,7 @@ The course problem statement is split into two parts and seven numbered steps; w
   - [`src/insight_forge/retrieval/pdf_vectorstore.py`](../src/insight_forge/retrieval/pdf_vectorstore.py)
   - Notebooks [`01_explore_sales_data.ipynb`](../notebooks/01_explore_sales_data.ipynb) and [`02_explore_pdfs.ipynb`](../notebooks/02_explore_pdfs.ipynb).
 - **Design choice:** *Two* knowledge bases - structured (`pandas.DataFrame`) and unstructured (Chroma vector store).
-- **Why:** The course's `Datasets_New/` ships **both** `sales_data.csv` and a `PDF Folder/`. Treating them with one storage layer would mean either (a) shoving CSV rows into a vector store (dumb - we'd lose exact arithmetic) or (b) ignoring the PDFs (wastes provided material). The dual-knowledge-base design lets each medium do what it's best at: arithmetic for the CSV, semantic search for prose.
+- **Why:** The provided `Datasets_New/` ships **both** `sales_data.csv` and a `PDF Folder/`. Treating them with one storage layer would mean either (a) shoving CSV rows into a vector store (which loses exact arithmetic) or (b) ignoring the PDFs (which wastes provided material). The dual-knowledge-base design lets each medium do what it's best at: arithmetic for the CSV, semantic search for prose.
 
 ---
 
@@ -77,7 +77,7 @@ The course problem statement is split into two parts and seven numbered steps; w
   - [`src/insight_forge/retrieval/router.py`](../src/insight_forge/retrieval/router.py) - decides per-query which retriever(s) to fire.
   - [`src/insight_forge/agents/bi_agent.py`](../src/insight_forge/agents/bi_agent.py) - orchestration.
 - **Design choice:** Persistent Chroma store (default location `data/processed/chroma_db/`); `RecursiveCharacterTextSplitter` with `chunk_size=1000, chunk_overlap=150`; `text-embedding-3-small`; `k=4` similarity search; rule-based router.
-- **Why:** Chroma persists to disk by default, no server. The chunk size matches the standard LangChain RAG tutorial and works well for short business prose. `text-embedding-3-small` is cheap and plenty for ~hundreds of chunks. `k=4` is a balance between context volume and prompt crowding. We didn't set a similarity threshold because cosine thresholds are fragile across corpora; the prompt's "say I don't know" rule handles low-quality retrievals.
+- **Why:** Chroma persists to disk by default with no server. The chunk size works well for short business prose. `text-embedding-3-small` is cheap and adequate for hundreds of chunks. `k=4` balances context volume against prompt crowding. No similarity threshold because cosine thresholds are fragile across corpora; the prompt's "say I don't know" rule handles low-quality retrievals.
 
 ---
 
@@ -104,7 +104,7 @@ The course problem statement is split into two parts and seven numbered steps; w
   - [`src/insight_forge/eval/qa_eval.py`](../src/insight_forge/eval/qa_eval.py) - `QAEvalChain` wiring + per-category aggregation.
   - [`scripts/run_eval.py`](../scripts/run_eval.py) - CLI for running and reporting.
 - **Design choice:** Hand-curated dataset over a small but coverage-balanced set; LLM-as-a-judge grading via `QAEvalChain`; per-category accuracy in the report.
-- **Why:** The course problem statement names `QAEvalChain` explicitly. Hand-curated examples beat synthetic ones at small scale because every failure is informative. Splitting into numeric / conceptual / mixed lets the per-category accuracy point you at the broken layer when something fails (numeric drop -> retriever or metrics; conceptual drop -> chunking or embeddings; mixed drop -> router).
+- **Why:** The problem statement names `QAEvalChain` explicitly. Hand-curated examples beat synthetic ones at small scale because every failure is informative. Splitting into numeric / conceptual / mixed lets per-category accuracy point at the broken layer when something fails (numeric drop -> retriever or metrics; conceptual drop -> chunking or embeddings; mixed drop -> router).
 
 #### Sub-requirement: Data visualization
 
@@ -122,4 +122,4 @@ The course problem statement is split into two parts and seven numbered steps; w
 
 - **Implements:** [`src/insight_forge/ui/streamlit_app.py`](../src/insight_forge/ui/streamlit_app.py)
 - **Design choice:** Single page with a sidebar (status + dataset metadata + clear-chat button), a KPI strip (`st.metric` tiles), and two tabs (`Chat`, `Charts`). Agent + DataFrame are cached with `st.cache_resource` and `st.cache_data`.
-- **Why:** Two tabs satisfy "interact with the assistant **and** access visualizations" without crowding. KPI tiles up top give the user instant value before they ask anything. Caching the agent at session scope means each browser tab keeps its own conversation memory without sharing across users.
+- **Why:** Two tabs satisfy "interact with the assistant **and** access visualizations" without crowding. KPI tiles up top give immediate value before any question is asked. Caching the agent at session scope means each browser tab keeps its own conversation memory without sharing across users.

@@ -29,7 +29,7 @@ That class uses an LLM call to pick a retriever. Pros: smarter routing on long-t
 3. Invoke the insight chain.
 4. Save the turn into memory.
 
-That's the entire job. By keeping the agent thin we avoid both LangChain's `AgentExecutor` complexity and any "magic" the user has to learn.
+That's the entire job. Keeping the agent thin avoids LangChain's `AgentExecutor` complexity and makes the data flow obvious.
 
 ```mermaid
 sequenceDiagram
@@ -63,4 +63,4 @@ sequenceDiagram
 ## Notebook + tests
 
 - Sandbox: [`notebooks/03_retriever_sandbox.ipynb`](../notebooks/03_retriever_sandbox.ipynb) demonstrates the router on different question shapes.
-- Tests: [`tests/test_router.py`](../tests/test_router.py) covers hint detection and (after you implement `route_query`) the routing decisions.
+- Tests: [`tests/test_router.py`](../tests/test_router.py) covers hint detection and the routing decisions end-to-end.

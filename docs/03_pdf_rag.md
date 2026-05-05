@@ -51,7 +51,7 @@ The agent never builds the store; it loads it via `get_pdf_retriever()`. That re
 
 ## Why we don't use a similarity-score threshold
 
-Cosine-distance thresholds are *fragile*: the same threshold that excludes garbage on one corpus is too strict on another. We instead pull a fixed `k=4` and rely on the prompt's "say I don't know if context is weak" rule (see `INSIGHT_SYSTEM` in `chains/prompts.py`). This trade-off matters when you tune.
+Cosine-distance thresholds are *fragile*: the same threshold that excludes garbage on one corpus is too strict on another. We instead pull a fixed `k=4` and rely on the prompt's "say I don't know if context is weak" rule (see `INSIGHT_SYSTEM` in `chains/prompts.py`).
 
 ## Notebook + tests
 

@@ -1,4 +1,4 @@
-"""insight_forge.ui.streamlit_app - Streamlit UI for the BI assistant.
+"""Streamlit UI for the BI assistant.
 
 Run with::
 
@@ -6,58 +6,26 @@ Run with::
 
 Layout
 ------
-- **Sidebar**: data-source selectors, regenerate-charts button, status of
-  the Chroma index, and a "clear chat" button.
-- **Top strip**: headline KPIs (total sales, top product, etc.).
-- **Tabs**: "Chat" and "Charts" so the user can flip between asking
-  questions and exploring visualizations.
-
-Why this shape and not e.g. ``st.dataframe``-everywhere?
---------------------------------------------------------
-The capstone problem statement asks for an interface that lets users
-"interact with the AI assistant **and** access visualizations and
-insights." A two-tab layout makes both first-class without crowding the
-single page.
-
-Streamlit gotchas to know
--------------------------
-- ``st.session_state`` is the only way to keep state across reruns. We
-  cache the ``BIAgent`` and the loaded DataFrame here.
-- Streamlit reruns the *entire* script top-to-bottom on every interaction.
-  Anything expensive must live behind ``@st.cache_data`` /
-  ``@st.cache_resource``.
-- ``st.write_stream`` consumes a token iterator and renders incrementally;
-  use it with the chain's ``.stream(...)`` for a typewriter effect.
-
-Further reading
----------------
-- Streamlit chat:
-  https://docs.streamlit.io/library/api-reference/chat
-- Caching:
-  https://docs.streamlit.io/library/advanced-features/caching
-- Session state:
-  https://docs.streamlit.io/library/api-reference/session-state
-- Streamlit + LangChain LCEL streaming:
-  https://docs.streamlit.io/develop/api-reference/write-magic/st.write_stream
+- **Sidebar**: data summary + Chroma index status + clear-chat button.
+- **Top strip**: headline KPI tiles (total sales, orders, top product,
+  top region).
+- **Tabs**: ``Chat`` (chat with the assistant) and ``Charts`` (sales
+  visualizations).
 """
 from __future__ import annotations
-
-from typing import Optional
 
 import streamlit as st
 
 from insight_forge.agents.bi_agent import BIAgent, build_default_agent
 from insight_forge.config import get_settings
-from insight_forge.data.sales_loader import SCHEMA, date_range, load_sales_data
+from insight_forge.data.sales_loader import date_range, load_sales_data
 from insight_forge.logging_setup import configure_logging
 from insight_forge.retrieval import sales_metrics as M
 from insight_forge.viz import sales_plots as SP
 from insight_forge.viz import segmentation as SEG
 
 
-# ---------------------------------------------------------------------------
-# Page config + logging - must be the first Streamlit calls in the script.
-# ---------------------------------------------------------------------------
+# Page config + logging must run before any other Streamlit calls.
 st.set_page_config(page_title="InsightForge", layout="wide", page_icon=None)
 configure_logging()
 
@@ -72,8 +40,8 @@ def _load_df():
 
 @st.cache_resource(show_spinner="Wiring up the agent...")
 def _build_agent() -> BIAgent:
-    # In stats-only mode if the Chroma store hasn't been built yet, so the
-    # UI is usable even before `python scripts/ingest_pdfs.py` has been run.
+    # Stats-only mode if the Chroma store hasn't been built yet, so the UI
+    # is usable even before `python scripts/ingest_pdfs.py` has been run.
     return build_default_agent(allow_missing_pdfs=True)
 
 
@@ -82,7 +50,7 @@ def _build_agent() -> BIAgent:
 # ---------------------------------------------------------------------------
 def _render_sidebar(df) -> None:
     st.sidebar.header("InsightForge")
-    st.sidebar.caption("Capstone BI assistant")
+    st.sidebar.caption("AI-powered Business Intelligence assistant")
 
     settings = get_settings()
     if not settings.openai_api_key:
@@ -104,7 +72,7 @@ def _render_sidebar(df) -> None:
 
     if st.sidebar.button("Clear chat history"):
         st.session_state["messages"] = []
-        # Also reset the agent so its memory starts fresh.
+        # Reset the agent so its memory starts fresh.
         st.cache_resource.clear()
         st.rerun()
 
@@ -113,36 +81,37 @@ def _render_sidebar(df) -> None:
 # Top strip - headline KPIs
 # ---------------------------------------------------------------------------
 def _render_kpis(df) -> None:
-    # TODO(you): show the headline KPIs as st.metric tiles.
-    # Hint:
-    #   k = M.headline_kpis(df)
-    #   c1, c2, c3, c4 = st.columns(4)
-    #   c1.metric("Total sales", f"${k['total_sales']:,.0f}")
-    #   c2.metric("Orders", f"{k['n_orders']:,}")
-    #   c3.metric("Top product", k["top_product"])
-    #   c4.metric("Top region", k["top_region"])
-    st.info("KPIs will appear here once you implement headline_kpis + _render_kpis.")
+    k = M.headline_kpis(df)
+    c1, c2, c3, c4, c5 = st.columns(5)
+    c1.metric("Total sales", f"${k['total_sales']:,.0f}")
+    c2.metric("Orders", f"{k['n_orders']:,}")
+    c3.metric("Avg order", f"${k['avg_order_value']:,.2f}")
+    c4.metric("Top product", str(k["top_product"]))
+    c5.metric("Top region", str(k["top_region"]))
 
 
 # ---------------------------------------------------------------------------
 # Charts tab
 # ---------------------------------------------------------------------------
 def _render_charts(df) -> None:
-    # TODO(you): place each figure inside a column / expander.
-    # Hint:
-    #   st.subheader("Sales over time")
-    #   st.plotly_chart(SP.sales_trend_figure(df), use_container_width=True)
-    #
-    #   c1, c2 = st.columns(2)
-    #   with c1:
-    #       st.plotly_chart(SP.product_comparison_figure(df), use_container_width=True)
-    #   with c2:
-    #       st.plotly_chart(SP.regional_figure(df), use_container_width=True)
-    #
-    #   st.plotly_chart(SP.product_region_heatmap(df), use_container_width=True)
-    #   st.plotly_chart(SEG.age_gender_bar_figure(df), use_container_width=True)
-    #   st.plotly_chart(SEG.satisfaction_by_gender_box(df), use_container_width=True)
-    st.info("Charts will appear here once you implement the viz figure builders.")
+    st.subheader("Sales over time")
+    st.plotly_chart(SP.sales_trend_figure(df), use_container_width=True)
+
+    c1, c2 = st.columns(2)
+    with c1:
+        st.plotly_chart(SP.product_comparison_figure(df), use_container_width=True)
+    with c2:
+        st.plotly_chart(SP.regional_figure(df), use_container_width=True)
+
+    st.subheader("Product x region")
+    st.plotly_chart(SP.product_region_heatmap(df), use_container_width=True)
+
+    st.subheader("Customer demographics")
+    c3, c4 = st.columns(2)
+    with c3:
+        st.plotly_chart(SEG.age_gender_bar_figure(df), use_container_width=True)
+    with c4:
+        st.plotly_chart(SEG.satisfaction_by_gender_box(df), use_container_width=True)
 
 
 # ---------------------------------------------------------------------------
@@ -157,7 +126,9 @@ def _render_chat(agent: BIAgent) -> None:
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
 
-    user_input = st.chat_input("Ask InsightForge a question about the sales data...")
+    user_input = st.chat_input(
+        "Ask InsightForge a question about the sales data..."
+    )
     if not user_input:
         return
 
@@ -166,15 +137,12 @@ def _render_chat(agent: BIAgent) -> None:
         st.markdown(user_input)
 
     with st.chat_message("assistant"):
-        # TODO(you): call agent.ask and render the response.
-        # Hint (non-streaming, simplest):
-        #   answer = agent.ask(user_input)
-        #   st.markdown(answer)
-        #   st.session_state["messages"].append({"role": "assistant", "content": answer})
-        #
-        # Bonus (streaming) - swap agent.ask for a chain.stream(...) call
-        # and render with st.write_stream(token_iter).
-        st.warning("Wire BIAgent.ask -> st.markdown here.")
+        with st.spinner("Thinking..."):
+            answer = agent.ask(user_input)
+        st.markdown(answer)
+        st.session_state["messages"].append(
+            {"role": "assistant", "content": answer}
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -193,7 +161,5 @@ def main() -> None:
         _render_chat(agent)
 
 
-# Streamlit runs the script top-to-bottom; calling main() here is the
-# idiomatic shape (vs. an `if __name__ == "__main__"` guard, which Streamlit
-# would still execute because it imports the script as `__main__`).
+# Streamlit imports the script as ``__main__`` and runs it top-to-bottom.
 main()

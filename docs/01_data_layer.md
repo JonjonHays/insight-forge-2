@@ -16,7 +16,7 @@ This is the *parse, don't validate* pattern: the boundary between "untrusted dat
 
 Reads `data/raw/sales_data.csv`, validates that all 7 expected columns are present, coerces dtypes, sorts by `Date`, returns a `pandas.DataFrame`.
 
-The `SCHEMA = SalesSchema()` constant is the **single source of truth** for column names. Anywhere the rest of the code mentions `"Date"` or `"Sales"`, it does so via `SCHEMA.date` or `SCHEMA.sales`. If the course ever ships a CSV with renamed columns, you change one place.
+The `SCHEMA = SalesSchema()` constant is the **single source of truth** for column names. Anywhere the rest of the code mentions `"Date"` or `"Sales"`, it does so via `SCHEMA.date` or `SCHEMA.sales` - so a CSV with renamed columns is a one-line fix.
 
 ## `pdf_loader.py`
 
@@ -26,11 +26,11 @@ Three pieces:
 2. `load_pdfs_as_documents()` - `PyPDFLoader` per file, one `Document` per page.
 3. `chunk_documents()` - `RecursiveCharacterTextSplitter` with the defaults documented in `ChunkingConfig`.
 
-Why `RecursiveCharacterTextSplitter` and `chunk_size=1000, chunk_overlap=150`? See the module docstring - the defaults come straight from LangChain's published RAG tutorial and work well for short business prose. Notebook [`02_explore_pdfs.ipynb`](../notebooks/02_explore_pdfs.ipynb) lets you experiment.
+Why `RecursiveCharacterTextSplitter` and `chunk_size=1000, chunk_overlap=150`? The defaults are documented in the module docstring; they work well for short business prose. Notebook [`02_explore_pdfs.ipynb`](../notebooks/02_explore_pdfs.ipynb) demonstrates the chunking interactively.
 
 ## Notebook companion
 
-[`notebooks/01_explore_sales_data.ipynb`](../notebooks/01_explore_sales_data.ipynb) walks the CSV with you and rehearses the metric recipes you'll later put in `sales_metrics.py`.
+[`notebooks/01_explore_sales_data.ipynb`](../notebooks/01_explore_sales_data.ipynb) walks the CSV and demonstrates the same metric recipes as `sales_metrics.py`.
 
 ## Tests
 

@@ -1,9 +1,4 @@
-"""Tests for ``insight_forge.retrieval.sales_retriever``.
-
-The classifier is fully implemented and worth testing now. The retriever
-itself returns ``NotImplementedError`` until you fill in the handlers; the
-end-to-end ``test_returns_documents`` is xfail until then.
-"""
+"""Tests for ``insight_forge.retrieval.sales_retriever``."""
 from __future__ import annotations
 
 import pandas as pd
@@ -62,7 +57,6 @@ def test_retriever_constructs(tiny_df):
     assert retriever.df.shape == (2, 7)
 
 
-@pytest.mark.xfail(reason="TODO(you): implement _get_relevant_documents", strict=False)
 def test_returns_documents(tiny_df):
     retriever = SalesRetriever(df=tiny_df)
     docs = retriever.invoke("sales by region")

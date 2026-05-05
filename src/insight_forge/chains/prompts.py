@@ -1,40 +1,28 @@
-"""insight_forge.chains.prompts - prompt templates with rationale.
+"""Prompt templates with rationale.
 
-Why prompts live in their own file
-----------------------------------
+Why prompts in their own file
+-----------------------------
 Treat prompts like any other piece of source code: version-controlled,
-reviewable, importable. Inlining them inside a chain function makes them
-hard to A/B test and tempts you to micro-edit them per call site. A single
-``prompts.py`` is the simplest pattern that makes prompt iteration safe.
+reviewable, importable. A single ``prompts.py`` is the simplest pattern
+that makes prompt iteration safe.
 
 Anatomy of every prompt below
 -----------------------------
-Each template has three parts:
-
 1. **System message** that fixes the assistant's persona and rules.
 2. **Context block** filled with retrieved documents (BI passages and/or
-   computed stats). The format is intentionally markdown-ish so the model
-   recognizes it as evidence.
-3. **User question** verbatim.
+   computed stats), formatted as markdown so the model treats it as
+   evidence.
+3. **User question** verbatim, near the end where recency biases the
+   model toward attention.
 
 Common pitfalls we explicitly avoid
 -----------------------------------
-- *Burying the question.* The user question goes near the **end** of the
-  prompt; recency strongly affects what the model focuses on.
-- *Implicit "be honest".* We tell the model to say "I don't know" if the
+- *Burying the question*: it goes near the end of the prompt.
+- *Implicit "be honest"*: we tell the model to say "I don't know" if the
   context doesn't support an answer; without that line, models invent.
-- *Stale formatting instructions.* We pin output structure ("respond in
-  markdown with a Findings and a Recommendations section") so downstream
-  rendering is predictable.
-
-Further reading
----------------
-- LangChain prompt templates:
-  https://python.langchain.com/docs/concepts/prompt_templates/
-- Anthropic prompt-engineering guide (the principles transfer to OpenAI
-  models too): https://docs.anthropic.com/claude/docs/prompt-engineering
-- "Best practices for prompt engineering" (OpenAI):
-  https://platform.openai.com/docs/guides/prompt-engineering
+- *Stale formatting*: we pin output structure ("respond in markdown with
+  a Findings and a Recommendations section") so downstream rendering is
+  predictable.
 """
 from __future__ import annotations
 
@@ -42,7 +30,7 @@ from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 
 
 # ---------------------------------------------------------------------------
-# 1. Advanced data summary - capstone step 3, sub-bullet "Advanced data summary"
+# Advanced data summary
 # ---------------------------------------------------------------------------
 SUMMARY_SYSTEM = """You are InsightForge, a senior business intelligence analyst.
 
@@ -71,7 +59,7 @@ SUMMARY_PROMPT = ChatPromptTemplate.from_messages(
 
 
 # ---------------------------------------------------------------------------
-# 2. Grounded insight chain - the main "ask InsightForge a question" prompt
+# Grounded insight chain - the main "ask InsightForge a question" prompt
 # ---------------------------------------------------------------------------
 INSIGHT_SYSTEM = """You are InsightForge, a business intelligence assistant.
 
@@ -96,9 +84,8 @@ Rules:
 INSIGHT_PROMPT = ChatPromptTemplate.from_messages(
     [
         ("system", INSIGHT_SYSTEM),
-        # MessagesPlaceholder is how chat_history from memory gets injected
-        # into the prompt without manual string concatenation. The variable
-        # name "history" matches the memory_key used in chains/memory.py.
+        # ``history`` is injected by the conversation memory; the variable
+        # name here must match the ``memory_key`` in chains/memory.py.
         MessagesPlaceholder("history", optional=True),
         (
             "human",
@@ -111,8 +98,7 @@ INSIGHT_PROMPT = ChatPromptTemplate.from_messages(
 
 
 # ---------------------------------------------------------------------------
-# 3. QAEvalChain prompt - ships with LangChain, but we expose it here so you
-#    can see exactly what it looks like and tweak the grading rubric.
+# QAEvalChain rubric - exposed here so it can be tweaked
 # ---------------------------------------------------------------------------
 EVAL_RUBRIC = """You are grading an answer from a BI assistant against a
 reference answer. Reply with exactly one word - either CORRECT or INCORRECT.

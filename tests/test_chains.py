@@ -1,8 +1,8 @@
 """Tests for ``insight_forge.chains``.
 
-We test the *pure* helpers (``format_docs``, ``format_stats_context``)
-because they don't need an API key. The chains themselves and the agent's
-``ask`` method need a live LLM, so those are marked as integration tests.
+The pure helpers (``format_docs``, ``format_stats_context``) run without
+an API key. The chains themselves need a live LLM, so those are marked
+as integration tests.
 """
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ import pytest
 from langchain_core.documents import Document
 
 
-@pytest.mark.xfail(reason="TODO(you): implement format_docs", strict=False)
 def test_format_docs_concatenates_with_separators():
     from insight_forge.chains.insight_chain import format_docs
 
@@ -20,11 +19,9 @@ def test_format_docs_concatenates_with_separators():
     ]
     out = format_docs(docs)
     assert "alpha" in out and "beta" in out
-    # Separator marker between docs.
     assert "---" in out
 
 
-@pytest.mark.xfail(reason="TODO(you): implement format_docs", strict=False)
 def test_format_docs_empty_returns_placeholder():
     from insight_forge.chains.insight_chain import format_docs
 
@@ -32,7 +29,6 @@ def test_format_docs_empty_returns_placeholder():
     assert "no relevant context" in out.lower()
 
 
-@pytest.mark.xfail(reason="TODO(you): implement format_stats_context", strict=False)
 def test_format_stats_context_basic():
     from insight_forge.chains.summary_chain import format_stats_context
 
@@ -44,12 +40,17 @@ def test_format_stats_context_basic():
 @pytest.mark.integration
 def test_summary_chain_smoke():
     """Live smoke test: needs OPENAI_API_KEY."""
+    from insight_forge.chains.summary_chain import (
+        build_summary_chain,
+        format_stats_context,
+    )
     from insight_forge.config import get_settings
-    from insight_forge.chains.summary_chain import build_summary_chain, format_stats_context
 
     if not get_settings().openai_api_key:
         pytest.skip("OPENAI_API_KEY not set")
 
     chain = build_summary_chain()
-    text = chain.invoke({"context": format_stats_context({"total_sales": 1000})})
+    text = chain.invoke(
+        {"context": format_stats_context({"total_sales": 1000})}
+    )
     assert isinstance(text, str) and len(text) > 0

@@ -29,13 +29,13 @@ Three reasons, in increasing importance:
 2. **Determinism.** Same question -> same code path -> same answer. Pandas agents will sometimes write different code on different runs.
 3. **Safety.** Pandas agents `exec()` LLM-generated Python on your DataFrame. Fine for a prototype, terrifying for anything closer to production.
 
-The course problem statement explicitly says *"develop a custom retriever to extract relevant statistics"*. The whole point of the exercise is to internalize the pattern.
+The problem statement explicitly calls for *"a custom retriever to extract relevant statistics"*; this module is exactly that.
 
 ## How `_classify_query` works
 
 A simple keyword check. Five intents (`time`, `product`, `region`, `demographics`, `stats`) plus a `headline` fallback. The order matters: more specific intents come first so e.g. *"std dev of product sales"* resolves to `stats` rather than `product`.
 
-When you outgrow rules, swap this function for an LLM classifier without touching `sales_metrics.py` or the rest of the pipeline.
+If the rules ever grow unwieldy, the function can be replaced with an LLM-driven classifier without touching `sales_metrics.py` or the rest of the pipeline.
 
 ## Why each handler builds a `Document`
 

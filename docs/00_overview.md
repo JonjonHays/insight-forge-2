@@ -10,7 +10,8 @@ A Business Intelligence assistant that can:
 4. **Show** trends and segmentation through interactive charts.
 5. **Be evaluated** with `QAEvalChain` so quality is a number, not a vibe.
 
-Each capability maps to one course requirement; see [99_requirements_traceability.md](99_requirements_traceability.md).
+Each capability maps to one requirement in the problem statement; see
+[99_requirements_traceability.md](99_requirements_traceability.md).
 
 ## The big idea: dual-retrieval RAG
 
@@ -43,6 +44,9 @@ We use the right tool for each: pandas for the math, vector RAG for the prose. T
 
 ## Where to go next
 
-- Want to *use* the assistant? Read [`README.md`](../README.md), set up `.env`, run the ingest script, then `streamlit run`.
-- Want to *implement* a layer? Start at [01_data_layer.md](01_data_layer.md) and walk forward.
-- Want to *understand the course requirements*? Skip to [99_requirements_traceability.md](99_requirements_traceability.md).
+- To *use* the assistant: read [`README.md`](../README.md), set up
+  `.env`, run the ingest script, then `streamlit run`.
+- To *understand a layer*: start at [01_data_layer.md](01_data_layer.md)
+  and walk forward.
+- To see *which requirement is implemented where*: skip to
+  [99_requirements_traceability.md](99_requirements_traceability.md).
