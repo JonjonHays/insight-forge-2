@@ -115,22 +115,18 @@ def load_sales_data(path: Optional[Path] = None) -> pd.DataFrame:
         If columns are missing or dtypes can't be coerced.
     """
     csv_path = path or get_settings().sales_csv_path
+
     if not csv_path.exists():
         raise FileNotFoundError(
             f"sales_data.csv not found at {csv_path}. "
             "Did you copy the course's Datasets_New/ contents into data/raw/?"
         )
 
-    # TODO(you): read the CSV with pandas.
-    # Hint:
-    #   df = pd.read_csv(csv_path, parse_dates=[SCHEMA.date])
-    # Then:
-    #   1. Validate columns by calling _validate_columns(df).
-    #   2. Coerce dtypes (Sales -> int, Customer_Age -> int,
-    #      Customer_Satisfaction -> float). Use df.astype({...}).
-    #   3. Sort by Date so downstream time-series code is monotonic.
-    #   4. Return the cleaned DataFrame.
-    raise NotImplementedError("Implement load_sales_data per the docstring above.")
+    df = pd.read_csv(csv_path, parse_dates=[SCHEMA.date])
+    _validate_columns(df)
+    df = df.astype({SCHEMA.sales: int, SCHEMA.age: int, SCHEMA.satisfaction: float})
+    df = df.sort_values(by=SCHEMA.date)
+    return df
 
 
 def _validate_columns(df: pd.DataFrame, schema: SalesSchema = SCHEMA) -> None:
