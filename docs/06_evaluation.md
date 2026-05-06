@@ -19,7 +19,11 @@ Three inputs per example:
 - `answer` - your *reference* answer (ground truth).
 - `result` - the assistant's actual answer.
 
-One output: `"CORRECT"` or `"INCORRECT"`. Behind the scenes it's just an LLM grading the assistant's answer against the reference using a built-in rubric.
+One output: `"CORRECT"` or `"INCORRECT"`. Behind the scenes an LLM grades the
+assistant's answer against the reference using our
+[`QA_EVAL_JUDGE_PROMPT`](../src/insight_forge/chains/prompts.py) (not the
+library default), so numeric references can embed computed CSV numbers
+without confusing the judge.
 
 It can be swapped one-for-one with the modern `langchain.evaluation.load_evaluator("qa")` API; we use the older `QAEvalChain` name because the problem statement asks for it.
 
@@ -27,7 +31,7 @@ It can be swapped one-for-one with the modern `langchain.evaluation.load_evaluat
 
 A small **hand-curated** set of `QAItem`s split into three categories:
 
-- `numeric` - exercises `SalesRetriever`. Reference answers describe the *shape* of the correct numeric answer (which product/region/segment leads, units, order of magnitude); the LLM judge grades for factual consistency, not exact match.
+- `numeric` - exercises `SalesRetriever`. Reference answers embed **ground truth from the same `sales_data.csv` aggregations as production** (median, totals, leading region, etc.) so the judge compares the assistant to authoritative figures, not vague rubrics.
 - `conceptual` - exercises the PDF retriever. Reference answers are short statements grounded in the BI literature.
 - `mixed` - exercises both. References include both a number and a concept.
 
