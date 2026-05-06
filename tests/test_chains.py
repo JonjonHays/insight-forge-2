@@ -44,9 +44,9 @@ def test_summary_chain_smoke():
         build_summary_chain,
         format_stats_context,
     )
-    from insight_forge.config import get_settings
+    from insight_forge.config import resolved_openai_api_key
 
-    if not get_settings().openai_api_key:
+    if not resolved_openai_api_key():
         pytest.skip("OPENAI_API_KEY not set")
 
     chain = build_summary_chain()

@@ -32,7 +32,7 @@ from typing import Optional
 from langchain_core.documents import Document
 from langchain_core.vectorstores import VectorStoreRetriever
 
-from insight_forge.config import get_settings
+from insight_forge.config import get_settings, resolved_openai_api_key
 
 
 logger = logging.getLogger(__name__)
@@ -46,10 +46,11 @@ def _embeddings():
     from langchain_openai import OpenAIEmbeddings
 
     settings = get_settings()
-    return OpenAIEmbeddings(
-        model=settings.embedding_model,
-        api_key=settings.openai_api_key or None,
-    )
+    params: dict = {"model": settings.embedding_model}
+    key = resolved_openai_api_key()
+    if key:
+        params["api_key"] = key
+    return OpenAIEmbeddings(**params)
 
 
 def build_vectorstore(

@@ -31,6 +31,7 @@ Further reading
 """
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -140,3 +141,22 @@ def get_settings() -> Settings:
     or construct a fresh ``Settings(...)`` directly.
     """
     return Settings().resolve_paths()
+
+
+def resolved_openai_api_key() -> str | None:
+    """Non-empty OpenAI API key as a plain string for sync LangChain clients.
+
+    ``get_settings()`` is cached, so keys set later on ``os.environ`` (e.g. in
+    a notebook) are invisible on ``Settings.openai_api_key``. Reading
+    ``OPENAI_API_KEY`` here keeps that workflow working.
+
+    Passing ``api_key=None`` into ``ChatOpenAI`` / ``OpenAIEmbeddings`` can
+    select an async key provider in recent ``langchain-openai``, which breaks
+    classic sync chains such as ``QAEvalChain`` (``apply`` / ``invoke`` only).
+    """
+    s = get_settings()
+    from_settings = (s.openai_api_key or "").strip()
+    if from_settings:
+        return from_settings
+    from_env = (os.environ.get("OPENAI_API_KEY") or "").strip()
+    return from_env or None

@@ -18,7 +18,7 @@ from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import Runnable
 
 from insight_forge.chains.prompts import SUMMARY_PROMPT
-from insight_forge.config import get_settings
+from insight_forge.config import get_settings, resolved_openai_api_key
 
 
 def _llm():
@@ -26,11 +26,11 @@ def _llm():
     from langchain_openai import ChatOpenAI
 
     s = get_settings()
-    return ChatOpenAI(
-        model=s.chat_model,
-        api_key=s.openai_api_key or None,
-        temperature=s.temperature,
-    )
+    params: dict = {"model": s.chat_model, "temperature": s.temperature}
+    key = resolved_openai_api_key()
+    if key:
+        params["api_key"] = key
+    return ChatOpenAI(**params)
 
 
 def format_stats_context(stats: dict[str, Any]) -> str:

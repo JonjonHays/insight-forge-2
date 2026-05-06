@@ -17,7 +17,7 @@ from __future__ import annotations
 import streamlit as st
 
 from insight_forge.agents.bi_agent import BIAgent, build_default_agent
-from insight_forge.config import get_settings
+from insight_forge.config import get_settings, resolved_openai_api_key
 from insight_forge.data.sales_loader import date_range, load_sales_data
 from insight_forge.logging_setup import configure_logging
 from insight_forge.retrieval import sales_metrics as M
@@ -53,7 +53,7 @@ def _render_sidebar(df) -> None:
     st.sidebar.caption("AI-powered Business Intelligence assistant")
 
     settings = get_settings()
-    if not settings.openai_api_key:
+    if not resolved_openai_api_key():
         st.sidebar.error("OPENAI_API_KEY is not set. Add it to .env and restart.")
     else:
         st.sidebar.success("OpenAI key loaded")

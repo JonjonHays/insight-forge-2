@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from typing import Iterable
 
 from insight_forge.agents.bi_agent import BIAgent
+from insight_forge.chains.prompts import QA_EVAL_JUDGE_PROMPT
 from insight_forge.chains.summary_chain import _llm
 from insight_forge.eval.qa_dataset import QA_DATASET, QAItem
 
@@ -95,9 +96,9 @@ def run_qa_eval(
     dataset: Iterable[QAItem] = QA_DATASET,
 ) -> EvalReport:
     """Run every Q&A example through the agent and grade with ``QAEvalChain``."""
-    from langchain.evaluation.qa import QAEvalChain
+    from langchain_classic.evaluation.qa import QAEvalChain
 
-    eval_chain = QAEvalChain.from_llm(_llm())
+    eval_chain = QAEvalChain.from_llm(_llm(), prompt=QA_EVAL_JUDGE_PROMPT)
 
     items = list(dataset)
     actuals: list[str] = []

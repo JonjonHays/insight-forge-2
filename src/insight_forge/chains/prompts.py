@@ -26,7 +26,11 @@ Common pitfalls we explicitly avoid
 """
 from __future__ import annotations
 
-from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain_core.prompts import (
+    ChatPromptTemplate,
+    MessagesPlaceholder,
+    PromptTemplate,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -98,8 +102,33 @@ INSIGHT_PROMPT = ChatPromptTemplate.from_messages(
 
 
 # ---------------------------------------------------------------------------
-# QAEvalChain rubric - exposed here so it can be tweaked
+# QAEvalChain judge prompt (replaces the library default)
 # ---------------------------------------------------------------------------
+# The stock template assumes ``answer`` is a short literal gold response.
+# Our numeric references embed computed CSV ground truth plus rubric text, so
+# we tell the judge to match facts and tolerate rounding/wording.
+QA_EVAL_JUDGE_PROMPT = PromptTemplate(
+    input_variables=["query", "result", "answer"],
+    template="""You are grading a BI assistant.
+
+You receive a QUESTION, a STUDENT ANSWER, and a TRUE ANSWER. The TRUE ANSWER
+may mix explicit dataset numbers with rubric guidance—treat the numbers as
+authoritative ground truth.
+
+Mark CORRECT if the STUDENT ANSWER matches those facts within normal rounding
+(dollar amounts within about $1.00; percentage shares within about two
+percentage points) and names the right entities (product, region, segment,
+etc.). Extra detail is fine if nothing contradicts the TRUE ANSWER.
+
+Mark INCORRECT only for wrong numbers, wrong product/region/segment, wrong
+units, or clear contradiction.
+
+QUESTION: {query}
+STUDENT ANSWER: {result}
+TRUE ANSWER: {answer}
+GRADE:""",
+)
+
 EVAL_RUBRIC = """You are grading an answer from a BI assistant against a
 reference answer. Reply with exactly one word - either CORRECT or INCORRECT.
 

@@ -27,7 +27,7 @@ import argparse
 import logging
 from pathlib import Path
 
-from insight_forge.config import get_settings
+from insight_forge.config import get_settings, resolved_openai_api_key
 from insight_forge.data.pdf_loader import ChunkingConfig, load_and_chunk
 from insight_forge.logging_setup import configure_logging
 from insight_forge.retrieval.pdf_vectorstore import build_vectorstore
@@ -72,7 +72,7 @@ def main() -> None:
         logger.error("No chunks produced - aborting.")
         raise SystemExit(1)
 
-    if not settings.openai_api_key:
+    if not resolved_openai_api_key():
         logger.error(
             "OPENAI_API_KEY is not set. Add it to .env before running ingestion."
         )

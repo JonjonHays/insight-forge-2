@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Optional
 
 from insight_forge.agents.bi_agent import build_default_agent
-from insight_forge.config import get_settings
+from insight_forge.config import resolved_openai_api_key
 from insight_forge.eval.qa_dataset import QA_DATASET, by_category
 from insight_forge.eval.qa_eval import run_qa_eval
 from insight_forge.logging_setup import configure_logging
@@ -61,7 +61,7 @@ def main() -> None:
     configure_logging()
     args = parse_args()
 
-    if not get_settings().openai_api_key:
+    if not resolved_openai_api_key():
         print("ERROR: OPENAI_API_KEY is not set. Add it to .env first.", file=sys.stderr)
         raise SystemExit(2)
 

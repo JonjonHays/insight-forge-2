@@ -4,10 +4,10 @@ Coverage strategy
 -----------------
 Three categories that each exercise a distinct part of the pipeline:
 
-1. **Numeric** questions exercise the ``SalesRetriever``. Reference
-   answers describe the *shape* of the correct answer (which product
-   leads, the order of magnitude, the units) so the LLM judge can grade
-   for factual consistency without depending on exact dataset values.
+1. **Numeric** questions exercise the ``SalesRetriever``. Reference answers
+   embed **computed ground truth** from ``sales_data.csv`` (via the same
+   loader and metrics as production) so the LLM judge compares the student's
+   numbers to authoritative figures, not to vague rubric prose.
 2. **Conceptual** questions exercise the PDF retriever. Reference
    answers are short statements grounded in the BI-literature PDFs.
 3. **Mixed** questions exercise both retrievers and the router. The
@@ -39,86 +39,113 @@ class QAItem:
     category: Category
 
 
-# ---------------------------------------------------------------------------
-# Curated examples
-# ---------------------------------------------------------------------------
-# Reference answers describe *what a correct answer should contain*. The
-# QAEvalChain LLM judge grades for factual consistency, so an answer that
-# names the correct product/region with a plausible dollar figure will be
-# graded CORRECT even if the wording differs from the reference.
-# ---------------------------------------------------------------------------
-QA_DATASET: tuple[QAItem, ...] = (
-    QAItem(
-        question="Which product generates the highest total sales across all regions?",
-        reference_answer=(
-            "The answer should name a single product (one of Widget A through "
-            "Widget D) as the highest-grossing across all regions, with a "
-            "specific total-sales figure in dollars."
+def _build_qa_dataset() -> tuple[QAItem, ...]:
+    """Assemble examples; numeric ``reference_answer`` values match the CSV."""
+    from insight_forge.data.sales_loader import SCHEMA, load_sales_data
+    from insight_forge.retrieval import sales_metrics as M
+
+    df = load_sales_data()
+
+    by_prod = M.sales_by_product(df)
+    top_product = str(by_prod.index[0])
+    top_product_total = float(by_prod.iloc[0]["total_sales"])
+
+    median_sales = float(M.basic_stats(df)["median"])
+
+    by_reg = M.sales_by_region(df)
+    regions_ranked = ", ".join(str(x) for x in by_reg.index)
+    lead_region = str(by_reg.index[0])
+    total_rev = float(df[SCHEMA.sales].sum())
+    lead_share = float(by_reg.iloc[0]["total_sales"] / total_rev)
+
+    demo = M.sales_by_demographics(df)
+    top_demo = demo.loc[demo[SCHEMA.sales].idxmax()]
+    age_b = str(top_demo["age_bucket"])
+    gender = str(top_demo[SCHEMA.gender])
+    demo_sales = float(top_demo[SCHEMA.sales])
+
+    return (
+        QAItem(
+            question="Which product generates the highest total sales across all regions?",
+            reference_answer=(
+                f"Ground truth from the CSV: {top_product} has the highest total "
+                f"sales, about ${top_product_total:,.0f} across all regions. "
+                "A correct student answer names this product and a compatible total."
+            ),
+            category="numeric",
         ),
-        category="numeric",
-    ),
-    QAItem(
-        question="What is the median order value, in dollars?",
-        reference_answer=(
-            "The answer should report a single median order value in dollars, "
-            "drawn from the Sales column of the dataset (a value somewhere in "
-            "the low-hundreds-to-low-thousands range, given the per-row Sales "
-            "magnitudes)."
+        QAItem(
+            question="What is the median order value, in dollars?",
+            reference_answer=(
+                f"Ground truth from the CSV (median of the Sales column): "
+                f"${median_sales:,.2f}. Answers within about $1.00 due to rounding "
+                "or formatting still count as correct."
+            ),
+            category="numeric",
         ),
-        category="numeric",
-    ),
-    QAItem(
-        question="Compare total sales by region. Which region leads, and by roughly what share?",
-        reference_answer=(
-            "The answer should rank the regions (North, South, East, West) by "
-            "total sales, naming the leading region and stating its rough share "
-            "of overall revenue."
+        QAItem(
+            question=(
+                "Compare total sales by region. Which region leads, and by "
+                "roughly what share?"
+            ),
+            reference_answer=(
+                f"Ground truth from the CSV: regions by descending total sales are "
+                f"{regions_ranked}. {lead_region} leads with about {lead_share:.0%} "
+                f"of all sales (${total_rev:,.0f} total). Share within a few "
+                "percentage points is acceptable."
+            ),
+            category="numeric",
         ),
-        category="numeric",
-    ),
-    QAItem(
-        question="Break down sales by customer age bucket and gender. Which segment is largest?",
-        reference_answer=(
-            "The answer should identify the (age bracket, gender) cell with "
-            "the largest total sales, drawn from age buckets such as 25-34, "
-            "35-44, etc."
+        QAItem(
+            question=(
+                "Break down sales by customer age bucket and gender. "
+                "Which segment is largest?"
+            ),
+            reference_answer=(
+                f"Ground truth from the CSV: largest total sales are in the "
+                f"{age_b} / {gender} segment, about ${demo_sales:,.0f}. "
+                "Minor label variants for buckets are acceptable if they identify "
+                "the same segment."
+            ),
+            category="numeric",
         ),
-        category="numeric",
-    ),
-    QAItem(
-        question="What is business intelligence and what are its main approaches?",
-        reference_answer=(
-            "Business intelligence (BI) is the use of data analysis tools and "
-            "methodologies to support business decision-making. Common "
-            "approaches include descriptive, diagnostic, predictive, and "
-            "prescriptive analytics. (Cited in BI approaches.pdf.)"
+        QAItem(
+            question="What is business intelligence and what are its main approaches?",
+            reference_answer=(
+                "Business intelligence (BI) is the use of data analysis tools and "
+                "methodologies to support business decision-making. Common "
+                "approaches include descriptive, diagnostic, predictive, and "
+                "prescriptive analytics. (Cited in BI approaches.pdf.)"
+            ),
+            category="conceptual",
         ),
-        category="conceptual",
-    ),
-    QAItem(
-        question="Why is time-series analysis useful for sales forecasting?",
-        reference_answer=(
-            "Time-series analysis exploits the temporal ordering of "
-            "observations to detect trend, seasonality, and cyclical "
-            "patterns, which can then be projected forward to forecast future "
-            "demand. (Cited in the time-series and Walmart sales analysis "
-            "PDFs.)"
+        QAItem(
+            question="Why is time-series analysis useful for sales forecasting?",
+            reference_answer=(
+                "Time-series analysis exploits the temporal ordering of "
+                "observations to detect trend, seasonality, and cyclical "
+                "patterns, which can then be projected forward to forecast future "
+                "demand. (Cited in the time-series and Walmart sales analysis "
+                "PDFs.)"
+            ),
+            category="conceptual",
         ),
-        category="conceptual",
-    ),
-    QAItem(
-        question=(
-            "Which region drives the most revenue, and what BI framework "
-            "would you use to investigate why?"
+        QAItem(
+            question=(
+                "Which region drives the most revenue, and what BI framework "
+                "would you use to investigate why?"
+            ),
+            reference_answer=(
+                f"Ground truth from the CSV: {lead_region} drives the most revenue. "
+                "For causes/why, answers proposing diagnostic analytics (or an "
+                "equivalent diagnostic BI lens) are correct."
+            ),
+            category="mixed",
         ),
-        reference_answer=(
-            "The answer should name the leading region (drawn from the "
-            "computed regional totals) and propose a BI framework such as "
-            "diagnostic analytics for investigating the causes."
-        ),
-        category="mixed",
-    ),
-)
+    )
+
+
+QA_DATASET: tuple[QAItem, ...] = _build_qa_dataset()
 
 
 def by_category(category: Category) -> tuple[QAItem, ...]:
