@@ -5,7 +5,7 @@ PYTHON ?= python3
 VENV   ?= .venv
 ACT    := source $(VENV)/bin/activate
 
-.PHONY: help setup install ingest run test eval lint clean
+.PHONY: help setup install ingest run test eval writeup lint clean
 
 help:
 	@echo "InsightForge - common commands"
@@ -15,6 +15,7 @@ help:
 	@echo "  make run       Launch the Streamlit UI"
 	@echo "  make test      Run pytest"
 	@echo "  make eval      Run the QAEvalChain suite"
+	@echo "  make writeup   Build insight-forge-writeup.pdf from docs/*.md"
 	@echo "  make clean     Remove caches and the Chroma index"
 
 setup:
@@ -35,6 +36,9 @@ test:
 
 eval:
 	$(ACT) && $(PYTHON) scripts/run_eval.py
+
+writeup:
+	$(ACT) && $(PYTHON) scripts/build_insight_forge_writeup_pdf.py
 
 clean:
 	rm -rf .pytest_cache .mypy_cache .ruff_cache htmlcov .coverage
