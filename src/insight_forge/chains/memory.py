@@ -37,7 +37,7 @@ def build_memory(max_token_limit: int = 1500):
     Each Streamlit session should hold one memory in ``st.session_state``;
     don't share it across users.
     """
-    from langchain.memory import ConversationSummaryBufferMemory
+    from langchain_classic.memory import ConversationSummaryBufferMemory
 
     return ConversationSummaryBufferMemory(
         llm=_llm(),
